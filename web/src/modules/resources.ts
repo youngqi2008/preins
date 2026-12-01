@@ -27,6 +27,18 @@ export interface ColumnDef {
   width?: string;
 }
 
+export interface AmountLimit {
+  amountKey: string;
+  accountKey: string;
+  accountEndpoint: string;
+  limitKey: string;
+}
+
+export interface AmountFloor {
+  amountKey: string;
+  floorKey: string;
+}
+
 export interface ResourceDef {
   key: string;
   title: string;
@@ -40,6 +52,8 @@ export interface ResourceDef {
   editable?: boolean;
   deletable?: boolean;
   copyable?: boolean;
+  amountLimit?: AmountLimit;
+  amountFloor?: AmountFloor;
 }
 
 const online = [
@@ -250,10 +264,17 @@ export const resources: ResourceDef[] = [
     group: '推广',
     subtitle: '管理投放预算、结算规则与上下线状态',
     endpoint: '/preinstall/cTBudget',
+    amountLimit: {
+      amountKey: 'upprice',
+      accountKey: 'supplierid',
+      accountEndpoint: '/preinstall/cTCustomer',
+      limitKey: 'rechargenum',
+    },
     columns: [
       { key: 'id', label: '计划 ID', width: '150px' },
       { key: 'taskname', label: '计划名称' },
       { key: 'supplier', label: '广告主账户' },
+      { key: 'appname', label: '产品名称' },
       { key: 'upprice', label: '计划总预算', width: '120px' },
       { key: 'transobjdesc', label: '结算规则' },
       { key: 'onlinestatus', label: '状态', width: '90px', options: online3 },
@@ -287,8 +308,19 @@ export const resources: ResourceDef[] = [
           fillFrom: 'compony',
         },
       },
-      { key: 'appname', label: 'APP / 活动名称' },
-      { key: 'appid', label: 'APPID' },
+      {
+        key: 'appid',
+        label: '产品名称',
+        type: 'select',
+        required: true,
+        optionsFrom: {
+          endpoint: '/preinstall/cTInspackages',
+          label: 'appname',
+          value: 'id',
+          fill: 'appname',
+          fillFrom: 'appname',
+        },
+      },
       { key: 'onlinestatus', label: '投放状态', type: 'select', options: online3 },
       { key: 'upprice', label: '计划总预算', type: 'number', required: true, section: '预算与结算' },
       { key: 'pricetype', label: '出价方式', type: 'select', options: priceType },
@@ -317,14 +349,19 @@ export const resources: ResourceDef[] = [
   },
   {
     key: 'plan',
-    title: '投放计划',
+    title: '用户奖励设置',
     group: '推广',
-    subtitle: '把预算分配到渠道，配置单价、回调与上下线',
+    subtitle: '配置发给用户的奖励金额，分润单价不能低于奖励金额',
     endpoint: '/preinstall/cTDowntask',
     copyable: true,
+    amountFloor: {
+      amountKey: 'channelprice',
+      floorKey: 'outprice',
+    },
     columns: [
       { key: 'id', label: '任务 ID', width: '150px' },
       { key: 'taskname', label: '计划名称' },
+      { key: 'appname', label: '产品名称' },
       { key: 'putchannel', label: '投放渠道' },
       { key: 'channelprice', label: '强国分润单价', width: '130px' },
       { key: 'weight', label: '权重', width: '80px' },
@@ -365,12 +402,23 @@ export const resources: ResourceDef[] = [
           fillFrom: 'compony',
         },
       },
-      { key: 'appname', label: '应用名称' },
-      { key: 'appid', label: 'APPID' },
+      {
+        key: 'appid',
+        label: '产品名称',
+        type: 'select',
+        required: true,
+        optionsFrom: {
+          endpoint: '/preinstall/cTInspackages',
+          label: 'appname',
+          value: 'id',
+          fill: 'appname',
+          fillFrom: 'appname',
+        },
+      },
       { key: 'onlinestatus', label: '投放状态', type: 'select', options: online },
       { key: 'upprice', label: '供应商报价', type: 'number', section: '价格' },
-      { key: 'channelprice', label: '强国分润单价', type: 'number' },
       { key: 'outprice', label: '任务奖励金额', type: 'number' },
+      { key: 'channelprice', label: '强国分润单价', type: 'number' },
       { key: 'weight', label: '投放权重', type: 'number' },
       { key: 'transobj', label: '用户转化目标', type: 'select', options: settle },
       { key: 'chnsettlement', label: '渠道结算依据', type: 'select', options: settle },

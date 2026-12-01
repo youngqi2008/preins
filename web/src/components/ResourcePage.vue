@@ -91,6 +91,8 @@
                 :type="inputType(field)"
                 :placeholder="field.placeholder || `请输入${field.label}`"
               />
+              <small v-if="limitHint(field)" class="limit-hint" :class="{ over: limitExceeded(field) }">{{ limitHint(field) }}</small>
+              <small v-else-if="floorHint(field)" class="limit-hint" :class="{ over: floorExceeded(field) }">{{ floorHint(field) }}</small>
             </label>
           </template>
         </div>
@@ -152,6 +154,8 @@ const query = reactive<Record<string, string>>({});
 const form = reactive<Record<string, string>>({});
 const remoteOptions = ref<Record<string, Option[]>>({});
 const remoteRows = ref<Record<string, Row[]>>({});
+const accountLimit = ref<number | null>(null);
+let accountLimitToken = 0;
 
 const pages = computed(() => Math.max(1, Math.ceil(total.value / pageSize.value)));
 const canCreate = computed(() => props.config.creatable !== false);
@@ -165,10 +169,10 @@ const detailFields = computed(() => {
     list.push(col);
   }
   for (const field of props.config.fields) {
-    if (!keys.has(field.key)) {
-      keys.add(field.key);
-      list.push({ key: field.key, label: field.label, options: field.options });
-    }
+    if (keys.has(field.key)) continue;
+    if (field.key === 'appid' && field.optionsFrom?.fill && keys.has(field.optionsFrom.fill)) continue;
+    keys.add(field.key);
+    list.push({ key: field.key, label: field.label, options: field.options });
   }
   return list;
 });
@@ -278,11 +282,70 @@ function fillForm(row?: Row) {
     const raw = row?.[field.key];
     if (field.type === 'date') form[field.key] = toInputDate(raw);
     else form[field.key] = raw == null ? '' : String(raw);
+    const fill = field.optionsFrom?.fill;
+    if (fill) form[fill] = row?.[fill] == null ? '' : String(row[fill]);
   }
+}
+
+function money(value: unknown) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 0;
+  return Math.round(n * 100) / 100;
+}
+
+async function loadAccountLimit() {
+  const rule = props.config.amountLimit;
+  const token = ++accountLimitToken;
+  accountLimit.value = null;
+  if (!rule) return;
+  const accountId = String(form[rule.accountKey] || '');
+  if (!accountId) return;
+  try {
+    const account = (await http.get(`${rule.accountEndpoint}/queryById`, { params: { id: accountId } })).data as Row;
+    if (token !== accountLimitToken) return;
+    accountLimit.value = money(account?.[rule.limitKey]);
+  } catch {
+    if (token === accountLimitToken) accountLimit.value = null;
+  }
+}
+
+function limitHint(field: FieldDef) {
+  if (field.key !== props.config.amountLimit?.amountKey || accountLimit.value == null) return '';
+  return `该广告主已充值金额 ${accountLimit.value}`;
+}
+
+function limitExceeded(field: FieldDef) {
+  const rule = props.config.amountLimit;
+  if (!rule || field.key !== rule.amountKey || accountLimit.value == null) return false;
+  return money(form[rule.amountKey]) > accountLimit.value;
+}
+
+function fieldLabel(key: string) {
+  return props.config.fields.find((field) => field.key === key)?.label || '';
+}
+
+function floorHint(field: FieldDef) {
+  const rule = props.config.amountFloor;
+  if (!rule || field.key !== rule.amountKey) return '';
+  return `不能低于${fieldLabel(rule.floorKey)}`;
+}
+
+function floorExceeded(field: FieldDef) {
+  const rule = props.config.amountFloor;
+  if (!rule || field.key !== rule.amountKey) return false;
+  if (form[rule.amountKey] === '' && form[rule.floorKey] === '') return false;
+  return money(form[rule.amountKey]) < money(form[rule.floorKey]);
+}
+
+function amountFloorMessage() {
+  const rule = props.config.amountFloor;
+  if (!rule || !floorExceeded({ key: rule.amountKey, label: '' })) return '';
+  return `${fieldLabel(rule.amountKey)}不能低于${fieldLabel(rule.floorKey)}`;
 }
 
 function openCreate() {
   fillForm();
+  accountLimit.value = null;
   editing.value = true;
 }
 
@@ -295,6 +358,7 @@ async function openEdit(row: Row) {
   } catch {
     /* keep list row */
   }
+  await loadAccountLimit();
 }
 
 function openView(row: Row) {
@@ -303,9 +367,27 @@ function openView(row: Row) {
 
 function onSelect(field: FieldDef) {
   const from = field.optionsFrom;
-  if (!from?.fill || !from.fillFrom) return;
-  const picked = remoteRows.value[field.key]?.find((row) => String(row[from.value]) === String(form[field.key]));
-  form[from.fill] = picked ? String(picked[from.fillFrom] ?? '') : '';
+  if (from?.fill && from.fillFrom) {
+    const picked = remoteRows.value[field.key]?.find((row) => String(row[from.value]) === String(form[field.key]));
+    form[from.fill] = picked ? String(picked[from.fillFrom] ?? '') : '';
+  }
+  if (field.key === props.config.amountLimit?.accountKey) loadAccountLimit();
+}
+
+async function amountLimitMessage() {
+  const rule = props.config.amountLimit;
+  if (!rule) return '';
+  const accountId = String(form[rule.accountKey] || '');
+  if (!accountId) return '';
+  const account = (await http.get(`${rule.accountEndpoint}/queryById`, { params: { id: accountId } })).data as Row;
+  const limit = money(account?.[rule.limitKey]);
+  accountLimit.value = limit;
+  const amount = money(form[rule.amountKey]);
+  if (amount > limit) {
+    const label = props.config.fields.find((field) => field.key === rule.amountKey)?.label || '金额';
+    return `${label} ${amount} 超过该广告主已充值金额 ${limit}`;
+  }
+  return '';
 }
 
 function payload() {
@@ -320,9 +402,8 @@ function payload() {
     else body[field.key] = value;
   }
   for (const field of props.config.fields) {
-    if (field.optionsFrom?.fill && form[field.optionsFrom.fill]) {
-      body[field.optionsFrom.fill] = form[field.optionsFrom.fill];
-    }
+    const fill = field.optionsFrom?.fill;
+    if (fill && Object.prototype.hasOwnProperty.call(form, fill)) body[fill] = form[fill];
   }
   return body;
 }
@@ -334,8 +415,18 @@ async function save() {
       return;
     }
   }
+  const floorMessage = amountFloorMessage();
+  if (floorMessage) {
+    toast.err(floorMessage);
+    return;
+  }
   saving.value = true;
   try {
+    const limitMessage = await amountLimitMessage();
+    if (limitMessage) {
+      toast.err(limitMessage);
+      return;
+    }
     const action = form.id ? 'edit' : 'add';
     await http.post(`${props.config.endpoint}/${action}`, payload());
     toast.ok(form.id ? '已保存' : '已创建');
@@ -368,7 +459,7 @@ async function remove() {
 async function copyRow(row: Row) {
   try {
     await http.get(`${props.config.endpoint}/copy`, { params: { id: row.id } });
-    toast.ok('已复制计划');
+    toast.ok('已复制');
     await load();
   } catch (err) {
     toast.err(err instanceof Error ? err.message : '复制失败');
@@ -417,6 +508,8 @@ h1 { margin: 0; font-size: 22px; font-weight: 650; }
 }
 .detail span { display: block; color: #8d8084; font-size: 12px; margin-bottom: 4px; }
 .detail b { font-weight: 550; word-break: break-all; }
+.limit-hint { display: block; margin-top: 6px; color: #8d8084; font-size: 12px; }
+.limit-hint.over { color: #d23b45; }
 @media (max-width: 1100px) {
   .filter-grid { grid-template-columns: 1fr 1fr; }
 }
