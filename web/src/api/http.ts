@@ -67,6 +67,35 @@ http.interceptors.response.use(
   },
 );
 
+export async function uploadFile(file: File, biz = 'temp') {
+  const body = new FormData();
+  body.append('file', file);
+  body.append('biz', biz);
+  const response = await axios.post<ApiBody<string>>(`${http.defaults.baseURL}/sys/common/upload`, body, {
+    headers: {
+      'X-Access-Token': getToken(),
+    },
+    timeout: 60000,
+  });
+  const data = response.data;
+  if (!data || data.success === false || (typeof data.code === 'number' && data.code !== 0 && data.code !== 200)) {
+    throw new Error(data?.message || '上传失败');
+  }
+  const path = data.message || '';
+  if (!path || path === '上传失败') throw new Error(data.message || '上传成功但未返回文件路径');
+  return path;
+}
+
+export function fileAccessUrl(fileUrl: string) {
+  const value = fileUrl.trim();
+  if (!value) return '';
+  if (/^https?:\/\//i.test(value) || value.startsWith('data:')) return value;
+  const base = String(http.defaults.baseURL || '/preins').replace(/\/$/, '');
+  const prefix = `${base}/sys/common/static/`;
+  if (value.startsWith(prefix)) return value;
+  return `${prefix}${value.replace(/^\/+/, '')}`;
+}
+
 export async function fetchPage(url: string, params: Record<string, unknown> = {}) {
   const result = (await http.get(url, { params })).data as PageResult | Row[] | null;
   if (Array.isArray(result)) {

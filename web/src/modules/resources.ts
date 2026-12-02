@@ -6,7 +6,8 @@ export interface Option {
 export interface FieldDef {
   key: string;
   label: string;
-  type?: 'text' | 'number' | 'textarea' | 'select' | 'date' | 'password';
+  type?: 'text' | 'number' | 'textarea' | 'select' | 'date' | 'password' | 'images';
+  maxCount?: number;
   options?: Option[];
   required?: boolean;
   placeholder?: string;
@@ -252,8 +253,8 @@ export const resources: ResourceDef[] = [
       { key: 'pkgfrom', label: '投放渠道来源' },
       { key: 'pkgtype', label: '分类标签', type: 'select', options: pkgType },
       { key: 'appdesc', label: '活动描述', type: 'textarea' },
-      { key: 'logourl', label: '封面图地址', section: '物料' },
-      { key: 'images', label: '内页截图', type: 'textarea', placeholder: '多个地址用逗号分隔' },
+      { key: 'logourl', label: '上传封面图', type: 'images', maxCount: 1, section: '物料' },
+      { key: 'images', label: '上传内页截图', type: 'images', maxCount: 5 },
       { key: 'startTime', label: '活动开始', type: 'date', required: true, section: '周期' },
       { key: 'endTime', label: '活动结束', type: 'date', required: true },
     ],
