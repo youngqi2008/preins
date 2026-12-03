@@ -32,7 +32,7 @@
           <thead>
             <tr>
               <th v-for="col in config.columns" :key="col.key" :style="col.width ? { width: col.width } : undefined">{{ col.label }}</th>
-              <th style="width: 168px">操作</th>
+              <th :style="{ width: config.recharge ? '248px' : '168px' }">操作</th>
             </tr>
           </thead>
           <tbody>
@@ -42,6 +42,7 @@
                 <template v-else>{{ show(row, col) }}</template>
               </td>
               <td class="ops">
+                <button v-if="config.recharge" class="btn link" type="button" @click="openRecharge(row)">增加金额</button>
                 <button class="btn link" type="button" @click="openView(row)">查看</button>
                 <button v-if="canEdit" class="btn link" type="button" @click="openEdit(row)">编辑</button>
                 <button v-if="config.copyable" class="btn link" type="button" @click="copyRow(row)">复制</button>
@@ -129,6 +130,25 @@
       </div>
     </div>
 
+    <div v-if="rechargeTarget" class="mask">
+      <div class="confirm recharge-dialog">
+        <h3>增加金额</h3>
+        <p>{{ textOf(rechargeTarget[config.recharge?.nameKey || 'compony']) }}，当前已充值 {{ moneyText(rechargeTarget[config.recharge?.balanceKey || 'rechargenum']) }} 元。已入账金额不能修改，只能继续增加。</p>
+        <label class="field">
+          <span>本次增加金额<i class="req">*</i></span>
+          <input v-model="rechargeAmount" class="control" type="number" min="0.01" step="0.01" placeholder="请输入大于 0 的金额" />
+        </label>
+        <label class="field">
+          <span>备注说明</span>
+          <textarea v-model="rechargeMemo" class="control" placeholder="选填"></textarea>
+        </label>
+        <div class="dialog-actions">
+          <button class="btn ghost" type="button" @click="rechargeTarget = null">取消</button>
+          <button class="btn primary" type="button" :disabled="rechargeSaving" @click="submitRecharge">{{ rechargeSaving ? '提交中…' : '确认增加' }}</button>
+        </div>
+      </div>
+    </div>
+
     <div v-if="pendingDelete" class="mask">
       <div class="confirm">
         <h3>确认删除</h3>
@@ -163,6 +183,11 @@ const saving = ref(false);
 const editing = ref(false);
 const viewing = ref<Row | null>(null);
 const pendingDelete = ref<Row | null>(null);
+const editingSource = ref<Row | null>(null);
+const rechargeTarget = ref<Row | null>(null);
+const rechargeAmount = ref('');
+const rechargeMemo = ref('');
+const rechargeSaving = ref(false);
 const query = reactive<Record<string, string>>({});
 const form = reactive<Record<string, string>>({});
 const remoteOptions = ref<Record<string, Option[]>>({});
@@ -242,6 +267,7 @@ function detailText(row: Row, key: string, field?: FieldDef, col?: ColumnDef) {
   const options = field?.options || col?.options || remoteOptions.value[key];
   const opt = options?.find((item) => String(item.value) === String(value));
   if (opt) return opt.label;
+  if (key === props.config.recharge?.balanceKey) return moneyText(value);
   return textOf(value);
 }
 
@@ -272,7 +298,14 @@ function videoPath(key: string, row: Row | null) {
   return String(row[key] ?? '').trim();
 }
 
+function moneyText(value: unknown) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return '0.00';
+  return n.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
 function show(row: Row, col: ColumnDef) {
+  if (col.key === props.config.recharge?.balanceKey) return moneyText(row[col.key]);
   const value = row[col.key];
   const opt = col.options?.find((item) => String(item.value) === String(value));
   if (opt) return opt.label;
@@ -428,21 +461,59 @@ function amountFloorMessage() {
 }
 
 function openCreate() {
+  editingSource.value = null;
   fillForm();
   accountLimit.value = null;
   editing.value = true;
 }
 
 async function openEdit(row: Row) {
+  editingSource.value = row;
   fillForm(row);
   editing.value = true;
   try {
     const full = (await http.get(`${props.config.endpoint}/queryById`, { params: { id: row.id } })).data as Row;
-    if (full && typeof full === 'object') fillForm({ ...row, ...full });
+    if (full && typeof full === 'object') {
+      editingSource.value = { ...row, ...full };
+      fillForm(editingSource.value);
+    }
   } catch {
     /* keep list row */
   }
   await loadAccountLimit();
+}
+
+function openRecharge(row: Row) {
+  rechargeTarget.value = row;
+  rechargeAmount.value = '';
+  rechargeMemo.value = '';
+}
+
+async function submitRecharge() {
+  const rule = props.config.recharge;
+  const row = rechargeTarget.value;
+  if (!rule || !row) return;
+  const amount = Number(rechargeAmount.value);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    toast.err('请输入大于 0 的增加金额');
+    return;
+  }
+  rechargeSaving.value = true;
+  try {
+    await http.post(`${rule.endpoint}/add`, {
+      cusid: row.id,
+      cusname: row[rule.nameKey] || '',
+      chargenum: Math.round(amount * 100) / 100,
+      memo: rechargeMemo.value.trim(),
+    });
+    toast.ok('已增加金额');
+    rechargeTarget.value = null;
+    await load();
+  } catch (err) {
+    toast.err(err instanceof Error ? err.message : '增加金额失败');
+  } finally {
+    rechargeSaving.value = false;
+  }
 }
 
 function openView(row: Row) {
@@ -489,6 +560,8 @@ function payload() {
     const fill = field.optionsFrom?.fill;
     if (fill && Object.prototype.hasOwnProperty.call(form, fill)) body[fill] = form[fill];
   }
+  const balanceKey = props.config.recharge?.balanceKey;
+  if (body.id && balanceKey && editingSource.value) body[balanceKey] = money(editingSource.value[balanceKey]);
   return body;
 }
 
@@ -585,6 +658,9 @@ h1 { margin: 0; font-size: 22px; font-weight: 650; }
 .ops { white-space: nowrap; }
 .ops .btn { margin-right: 10px; }
 .danger-link { color: #d23b45; }
+.recharge-dialog { width: min(460px, 100%); }
+.recharge-dialog .field { display: block; margin-bottom: 12px; }
+.recharge-dialog .field span { display: block; margin-bottom: 6px; color: #6d6165; font-size: 12px; }
 .limit-hint { display: block; margin-top: 6px; color: #8d8084; font-size: 12px; }
 .limit-hint.over { color: #d23b45; }
 @media (max-width: 1100px) {

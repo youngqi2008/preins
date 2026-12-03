@@ -40,6 +40,12 @@ export interface AmountFloor {
   floorKey: string;
 }
 
+export interface RechargeAdd {
+  endpoint: string;
+  balanceKey: string;
+  nameKey: string;
+}
+
 export interface ResourceDef {
   key: string;
   title: string;
@@ -55,6 +61,7 @@ export interface ResourceDef {
   copyable?: boolean;
   amountLimit?: AmountLimit;
   amountFloor?: AmountFloor;
+  recharge?: RechargeAdd;
 }
 
 const online = [
@@ -91,7 +98,6 @@ const interval = [
 ];
 
 const priceType = [
-  { label: 'CPM', value: 0 },
   { label: '用户点击次数', value: 1 },
   { label: '用户完成任务', value: 2 },
   { label: '用户购物分佣', value: 3 },
@@ -157,14 +163,20 @@ export const resources: ResourceDef[] = [
     key: 'customer',
     title: '广告主管理',
     group: '推广',
-    subtitle: '维护广告主账户、联系人与安全密钥',
+    subtitle: '维护广告主账户。已充值金额只通过新增充值增加，不能直接修改',
     endpoint: '/preinstall/cTCustomer',
+    recharge: {
+      endpoint: '/preinstall/cTRecharge',
+      balanceKey: 'rechargenum',
+      nameKey: 'compony',
+    },
     columns: [
       { key: 'id', label: 'ID', width: '160px' },
       { key: 'componyid', label: '公司编号', width: '140px' },
       { key: 'compony', label: '公司名称' },
       { key: 'contact', label: '联系人', width: '120px' },
       { key: 'mobile', label: '电话', width: '140px' },
+      { key: 'rechargenum', label: '已充值金额', width: '120px' },
       { key: 'address', label: '常用地址' },
       { key: 'createTime', label: '入驻时间', width: '180px' },
     ],
