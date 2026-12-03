@@ -6,7 +6,7 @@ export interface Option {
 export interface FieldDef {
   key: string;
   label: string;
-  type?: 'text' | 'number' | 'textarea' | 'select' | 'date' | 'password' | 'images';
+  type?: 'text' | 'number' | 'textarea' | 'select' | 'date' | 'password' | 'images' | 'video';
   maxCount?: number;
   options?: Option[];
   required?: boolean;
@@ -80,6 +80,8 @@ const settle = [
   { label: '拉活', value: 9 },
 ];
 
+const userTransObj = [...settle, { label: '点击', value: 8 }];
+
 const interval = [
   { label: '天', value: 0 },
   { label: '周', value: 1 },
@@ -90,8 +92,9 @@ const interval = [
 
 const priceType = [
   { label: 'CPM', value: 0 },
-  { label: 'CPC', value: 1 },
-  { label: 'CPA', value: 2 },
+  { label: '用户点击次数', value: 1 },
+  { label: '用户完成任务', value: 2 },
+  { label: '用户购物分佣', value: 3 },
 ];
 
 const transResult = [
@@ -142,11 +145,6 @@ const orderType = [
 const attribution = [
   { label: '广告主归因', value: 0 },
   { label: '自归因', value: 1 },
-];
-
-const yesNo = [
-  { label: '否', value: 0 },
-  { label: '是', value: 1 },
 ];
 
 const jumpType = [
@@ -276,7 +274,7 @@ export const resources: ResourceDef[] = [
       { key: 'taskname', label: '计划名称' },
       { key: 'supplier', label: '广告主账户' },
       { key: 'appname', label: '产品名称' },
-      { key: 'upprice', label: '计划总预算', width: '120px' },
+      { key: 'upprice', label: '计划预算', width: '120px' },
       { key: 'transobjdesc', label: '结算规则' },
       { key: 'onlinestatus', label: '状态', width: '90px', options: online3 },
       { key: 'createTime', label: '创建时间', width: '170px' },
@@ -323,7 +321,7 @@ export const resources: ResourceDef[] = [
         },
       },
       { key: 'onlinestatus', label: '投放状态', type: 'select', options: online3 },
-      { key: 'upprice', label: '计划总预算', type: 'number', required: true, section: '预算与结算' },
+      { key: 'upprice', label: '计划预算', type: 'number', required: true, section: '预算与结算' },
       { key: 'pricetype', label: '出价方式', type: 'select', options: priceType },
       { key: 'transobj', label: '结算指标', type: 'select', options: settle },
       { key: 'transobjdesc', label: '结算规则描述' },
@@ -350,21 +348,16 @@ export const resources: ResourceDef[] = [
   },
   {
     key: 'plan',
-    title: '用户奖励设置',
+    title: '任务列表',
     group: '推广',
-    subtitle: '配置发给用户的奖励金额，分润单价不能低于奖励金额',
+    subtitle: '配置发给用户的奖励金额与投放任务',
     endpoint: '/preinstall/cTDowntask',
     copyable: true,
-    amountFloor: {
-      amountKey: 'channelprice',
-      floorKey: 'outprice',
-    },
     columns: [
       { key: 'id', label: '任务 ID', width: '150px' },
       { key: 'taskname', label: '计划名称' },
       { key: 'appname', label: '产品名称' },
       { key: 'putchannel', label: '投放渠道' },
-      { key: 'channelprice', label: '强国分润单价', width: '130px' },
       { key: 'weight', label: '权重', width: '80px' },
       { key: 'onlinestatus', label: '状态', width: '90px', options: online },
       { key: 'startTime', label: '开始', width: '170px' },
@@ -417,25 +410,15 @@ export const resources: ResourceDef[] = [
         },
       },
       { key: 'onlinestatus', label: '投放状态', type: 'select', options: online },
-      { key: 'upprice', label: '供应商报价', type: 'number', section: '价格' },
-      { key: 'outprice', label: '任务奖励金额', type: 'number' },
-      { key: 'channelprice', label: '强国分润单价', type: 'number' },
+      { key: 'outprice', label: '任务奖励金额', type: 'number', section: '价格' },
       { key: 'weight', label: '投放权重', type: 'number' },
-      { key: 'transobj', label: '用户转化目标', type: 'select', options: settle },
-      { key: 'chnsettlement', label: '渠道结算依据', type: 'select', options: settle },
+      { key: 'transobj', label: '用户转化目标', type: 'select', options: userTransObj },
       { key: 'attributiontype', label: '归因方式', type: 'select', options: attribution, section: '上报' },
-      { key: 'iswaittime', label: '上报延时', type: 'select', options: yesNo },
-      { key: 'minwaittime', label: '最小延时', type: 'number' },
-      { key: 'maxwaittime', label: '最大延时', type: 'number' },
-      { key: 'reportcount', label: '延时发送条数', type: 'number' },
       { key: 'actionctrl', label: '落地跳转方式', type: 'select', options: jumpType },
-      { key: 'startTime', label: '投放开始', type: 'date', section: '周期与物料' },
+      { key: 'startTime', label: '投放开始', type: 'date', section: '周期' },
       { key: 'endTime', label: '投放结束', type: 'date' },
-      { key: 'downurl', label: '下载地址', type: 'textarea' },
-      { key: 'reporturl', label: '事件回调地址', type: 'textarea' },
-      { key: 'rtaurl', label: 'RTA 人群接口', type: 'textarea' },
-      { key: 'egimgs', label: '创意配图地址', type: 'textarea' },
-      { key: 'egvideo', label: '创意视频地址', type: 'textarea' },
+      { key: 'egimgs', label: '上传任务详解图', type: 'images', maxCount: 5, section: '任务详解' },
+      { key: 'egvideo', label: '上传任务详解视频', type: 'video' },
     ],
   },
   {
@@ -444,6 +427,7 @@ export const resources: ResourceDef[] = [
     group: '推广',
     subtitle: '查看计划消费、发奖状态与审核说明',
     endpoint: '/preinstall/cTOrder',
+    creatable: false,
     columns: [
       { key: 'id', label: '订单号', width: '160px' },
       { key: 'userid', label: '用户 ID', width: '140px' },

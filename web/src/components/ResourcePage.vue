@@ -77,10 +77,11 @@
         <div class="form-grid">
           <template v-for="field in config.fields" :key="field.key">
             <div v-if="field.section" class="section-title">{{ field.section }}</div>
-            <div class="field" :class="{ full: field.type === 'textarea' || field.type === 'images' }">
+            <div class="field" :class="{ full: field.type === 'textarea' || field.type === 'images' || field.type === 'video' }">
               <span>{{ field.label }}<i v-if="field.required" class="req">*</i></span>
               <textarea v-if="field.type === 'textarea'" v-model="form[field.key]" class="control" :placeholder="field.placeholder"></textarea>
               <ImageUpload v-else-if="field.type === 'images'" v-model="form[field.key]" :max-count="field.maxCount || 1" />
+              <VideoUpload v-else-if="field.type === 'video'" v-model="form[field.key]" />
               <select v-else-if="field.type === 'select'" v-model="form[field.key]" class="control" @change="onSelect(field)">
                 <option value="">请选择</option>
                 <option v-for="opt in optionsOf(field)" :key="String(opt.value)" :value="String(opt.value)">{{ opt.label }}</option>
@@ -113,6 +114,7 @@
             <div v-if="imagePaths(col.key, viewing).length" class="detail-images">
               <img v-for="path in imagePaths(col.key, viewing)" :key="path" :src="fileAccessUrl(path)" :alt="col.label" />
             </div>
+            <video v-else-if="videoPath(col.key, viewing)" :src="fileAccessUrl(videoPath(col.key, viewing))" controls />
             <b v-else>{{ show(viewing, col) }}</b>
           </div>
         </div>
@@ -139,6 +141,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { fetchPage, fileAccessUrl, http, type Row } from '@/api/http';
 import ImageUpload from '@/components/ImageUpload.vue';
+import VideoUpload from '@/components/VideoUpload.vue';
 import type { ColumnDef, FieldDef, Option, ResourceDef } from '@/modules/resources';
 import { useToastStore } from '@/stores/user';
 import { textOf, toInputDate, toServerDate } from '@/utils/format';
@@ -194,6 +197,7 @@ function inputType(field: FieldDef) {
 }
 
 const imageKeys = computed(() => new Set(props.config.fields.filter((field) => field.type === 'images').map((field) => field.key)));
+const videoKeys = computed(() => new Set(props.config.fields.filter((field) => field.type === 'video').map((field) => field.key)));
 
 function imagePaths(key: string, row: Row | null) {
   if (!row || !imageKeys.value.has(key)) return [];
@@ -201,6 +205,11 @@ function imagePaths(key: string, row: Row | null) {
     .split(',')
     .map((item) => item.trim())
     .filter(Boolean);
+}
+
+function videoPath(key: string, row: Row | null) {
+  if (!row || !videoKeys.value.has(key)) return '';
+  return String(row[key] ?? '').trim();
 }
 
 function show(row: Row, col: ColumnDef) {
@@ -525,6 +534,7 @@ h1 { margin: 0; font-size: 22px; font-weight: 650; }
 .detail b { font-weight: 550; word-break: break-all; }
 .detail-images { display: flex; flex-wrap: wrap; gap: 8px; }
 .detail-images img { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; background: #f7f3f3; }
+.detail video { width: min(100%, 320px); max-height: 180px; border-radius: 8px; background: #1c1416; }
 .limit-hint { display: block; margin-top: 6px; color: #8d8084; font-size: 12px; }
 .limit-hint.over { color: #d23b45; }
 @media (max-width: 1100px) {
