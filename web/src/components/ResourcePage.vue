@@ -106,17 +106,22 @@
     </div>
 
     <div v-if="viewing" class="mask">
-      <div class="dialog" role="dialog">
-        <h3>{{ config.title }}详情</h3>
+      <div class="dialog detail-dialog" role="dialog">
+        <h3>{{ detailTitle }}</h3>
+        <p v-if="detailSub" class="sub">{{ detailSub }}</p>
         <div class="detail">
-          <div v-for="col in detailFields" :key="col.key">
-            <span>{{ col.label }}</span>
-            <div v-if="imagePaths(col.key, viewing).length" class="detail-images">
-              <img v-for="path in imagePaths(col.key, viewing)" :key="path" :src="fileAccessUrl(path)" :alt="col.label" />
+          <template v-for="item in detailItems" :key="item.key">
+            <div v-if="item.section" class="section-title">{{ item.section }}</div>
+            <div class="detail-item" :class="{ full: item.full }">
+              <span>{{ item.label }}</span>
+              <div v-if="item.images.length" class="detail-images">
+                <img v-for="path in item.images" :key="path" :src="fileAccessUrl(path)" :alt="item.label" />
+              </div>
+              <video v-else-if="item.video" :src="fileAccessUrl(item.video)" controls />
+              <span v-else-if="item.status" :class="['pill', item.tone]">{{ item.text }}</span>
+              <b v-else>{{ item.text }}</b>
             </div>
-            <video v-else-if="videoPath(col.key, viewing)" :src="fileAccessUrl(videoPath(col.key, viewing))" controls />
-            <b v-else>{{ show(viewing, col) }}</b>
-          </div>
+          </template>
         </div>
         <div class="dialog-actions">
           <button class="btn ghost" type="button" @click="viewing = null">关闭</button>
@@ -169,21 +174,76 @@ const pages = computed(() => Math.max(1, Math.ceil(total.value / pageSize.value)
 const canCreate = computed(() => props.config.creatable !== false);
 const canEdit = computed(() => props.config.editable !== false);
 const canDelete = computed(() => props.config.deletable !== false);
-const detailFields = computed(() => {
-  const keys = new Set<string>();
-  const list: ColumnDef[] = [];
-  for (const col of props.config.columns) {
-    keys.add(col.key);
-    list.push(col);
-  }
-  for (const field of props.config.fields) {
-    if (keys.has(field.key)) continue;
-    if (field.key === 'appid' && field.optionsFrom?.fill && keys.has(field.optionsFrom.fill)) continue;
-    keys.add(field.key);
-    list.push({ key: field.key, label: field.label, options: field.options });
-  }
-  return list;
+interface DetailItem {
+  key: string;
+  label: string;
+  section: string;
+  full: boolean;
+  images: string[];
+  video: string;
+  status: boolean;
+  tone: string;
+  text: string;
+}
+
+const detailTitle = computed(() => {
+  const row = viewing.value;
+  if (!row) return '';
+  const name = String(row.taskname || row.compony || row.appname || '').trim();
+  return name || `${props.config.title}详情`;
 });
+
+const detailSub = computed(() => {
+  const row = viewing.value;
+  if (!row?.id) return '';
+  return detailTitle.value === `${props.config.title}详情` ? '' : `${props.config.title} · ${row.id}`;
+});
+
+const detailItems = computed(() => {
+  const row = viewing.value;
+  if (!row) return [];
+  const items: DetailItem[] = [];
+  const seen = new Set<string>();
+  const filled = new Set<string>();
+  for (const field of props.config.fields) {
+    if (field.optionsFrom?.fill) filled.add(field.optionsFrom.fill);
+    seen.add(field.key);
+    items.push(detailItem(row, field.key, field.label, field.section || '', field));
+  }
+  const extras = props.config.columns.filter((col) => !seen.has(col.key) && !filled.has(col.key));
+  extras.forEach((col, index) => {
+    items.push(detailItem(row, col.key, col.label, index === 0 ? '记录' : '', undefined, col));
+  });
+  return items;
+});
+
+function detailItem(row: Row, key: string, label: string, section: string, field?: FieldDef, col?: ColumnDef): DetailItem {
+  const images = imagePaths(key, row);
+  const video = videoPath(key, row);
+  const value = row[key];
+  const status = isStatus(key);
+  return {
+    key,
+    label,
+    section,
+    full: field?.type === 'textarea' || field?.type === 'images' || field?.type === 'video',
+    images,
+    video,
+    status,
+    tone: status ? statusTone(value) : '',
+    text: detailText(row, key, field, col),
+  };
+}
+
+function detailText(row: Row, key: string, field?: FieldDef, col?: ColumnDef) {
+  const named = field?.optionsFrom?.fill ? row[field.optionsFrom.fill] : undefined;
+  if (named != null && String(named).trim()) return String(named);
+  const value = row[key];
+  const options = field?.options || col?.options || remoteOptions.value[key];
+  const opt = options?.find((item) => String(item.value) === String(value));
+  if (opt) return opt.label;
+  return textOf(value);
+}
 
 function optionsOf(field: FieldDef) {
   return remoteOptions.value[field.key] || field.options || [];
@@ -525,16 +585,6 @@ h1 { margin: 0; font-size: 22px; font-weight: 650; }
 .ops { white-space: nowrap; }
 .ops .btn { margin-right: 10px; }
 .danger-link { color: #d23b45; }
-.detail {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px 18px;
-}
-.detail span { display: block; color: #8d8084; font-size: 12px; margin-bottom: 4px; }
-.detail b { font-weight: 550; word-break: break-all; }
-.detail-images { display: flex; flex-wrap: wrap; gap: 8px; }
-.detail-images img { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; background: #f7f3f3; }
-.detail video { width: min(100%, 320px); max-height: 180px; border-radius: 8px; background: #1c1416; }
 .limit-hint { display: block; margin-top: 6px; color: #8d8084; font-size: 12px; }
 .limit-hint.over { color: #d23b45; }
 @media (max-width: 1100px) {

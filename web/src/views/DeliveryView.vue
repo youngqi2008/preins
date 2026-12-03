@@ -96,18 +96,48 @@
     </div>
 
     <div v-if="current" class="mask">
-      <div class="dialog">
+      <div class="dialog detail-dialog">
         <h3>{{ current.name }}</h3>
-        <p class="sub">{{ current.account }} · 计划 {{ current.id }}</p>
+        <p class="sub">投放数据 · {{ current.id }}</p>
         <div class="detail">
-          <div><span>状态</span><b>{{ current.status }}</b></div>
-          <div><span>预算</span><b>{{ yuan(current.budget) }}</b></div>
-          <div><span>花费</span><b>{{ yuan(current.spend) }}</b></div>
-          <div><span>余额</span><b>{{ yuan(current.balance) }}</b></div>
-          <div><span>点击量</span><b>{{ integer(current.clicks) }}</b></div>
-          <div><span>点击成本</span><b>{{ yuan(current.cpc) }}</b></div>
-          <div><span>投放周期</span><b>{{ current.period }}</b></div>
-          <div><span>结算说明</span><b>{{ current.rule }}</b></div>
+          <div class="section-title">投放</div>
+          <div class="detail-item">
+            <span>广告主</span>
+            <b>{{ current.account || '—' }}</b>
+          </div>
+          <div class="detail-item">
+            <span>状态</span>
+            <span :class="['pill', current.tone]">{{ current.status }}</span>
+          </div>
+          <div class="detail-item">
+            <span>投放周期</span>
+            <b>{{ current.period || '—' }}</b>
+          </div>
+          <div class="detail-item full">
+            <span>结算说明</span>
+            <b>{{ current.rule || '—' }}</b>
+          </div>
+          <div class="section-title">数据</div>
+          <div class="detail-item">
+            <span>预算</span>
+            <b>{{ yuan(current.budget) }}</b>
+          </div>
+          <div class="detail-item">
+            <span>花费</span>
+            <b>{{ yuan(current.spend) }}</b>
+          </div>
+          <div class="detail-item">
+            <span>余额</span>
+            <b>{{ yuan(current.balance) }}</b>
+          </div>
+          <div class="detail-item">
+            <span>点击量</span>
+            <b>{{ integer(current.clicks) }}</b>
+          </div>
+          <div class="detail-item">
+            <span>点击成本</span>
+            <b>{{ yuan(current.cpc) }}</b>
+          </div>
         </div>
         <div class="dialog-actions">
           <button class="btn ghost" type="button" @click="current = null">关闭</button>
@@ -293,8 +323,6 @@ h1 { margin: 0; font-size: 22px; }
 .name { color: #3c3336; }
 .sub { color: #b0a4a7; font-size: 12px; margin-top: 3px; }
 .spend { color: #c51432; font-weight: 650; }
-.detail { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.detail span { display: block; color: #8d8084; font-size: 12px; margin-bottom: 4px; }
 .go { display: inline-grid; place-items: center; }
 @media (max-width: 1000px) {
   .filter-grid { grid-template-columns: 1fr; }
