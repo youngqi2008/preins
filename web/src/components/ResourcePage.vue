@@ -42,7 +42,7 @@
                 <template v-else>{{ show(row, col) }}</template>
               </td>
               <td class="ops">
-                <button v-if="config.recharge" class="btn link" type="button" @click="openRecharge(row)">增加金额</button>
+                <button v-if="config.recharge" class="btn link" type="button" @click="openRecharge(row)">充值</button>
                 <button class="btn link" type="button" @click="openView(row)">查看</button>
                 <button v-if="canEdit" class="btn link" type="button" @click="openEdit(row)">编辑</button>
                 <button v-if="config.copyable" class="btn link" type="button" @click="copyRow(row)">复制</button>
@@ -132,10 +132,10 @@
 
     <div v-if="rechargeTarget" class="mask">
       <div class="confirm recharge-dialog">
-        <h3>增加金额</h3>
-        <p>{{ textOf(rechargeTarget[config.recharge?.nameKey || 'compony']) }}，当前已充值 {{ moneyText(rechargeTarget[config.recharge?.balanceKey || 'rechargenum']) }} 元。已入账金额不能修改，只能继续增加。</p>
+        <h3>充值</h3>
+        <p>{{ textOf(rechargeTarget[config.recharge?.nameKey || 'compony']) }}，当前已充值 {{ moneyText(rechargeTarget[config.recharge?.balanceKey || 'rechargenum']) }} 元。已入账金额不能修改，只能继续充值。</p>
         <label class="field">
-          <span>本次增加金额<i class="req">*</i></span>
+          <span>本次充值<i class="req">*</i></span>
           <input v-model="rechargeAmount" class="control" type="number" min="0.01" step="0.01" placeholder="请输入大于 0 的金额" />
         </label>
         <label class="field">
@@ -144,7 +144,7 @@
         </label>
         <div class="dialog-actions">
           <button class="btn ghost" type="button" @click="rechargeTarget = null">取消</button>
-          <button class="btn primary" type="button" :disabled="rechargeSaving" @click="submitRecharge">{{ rechargeSaving ? '提交中…' : '确认增加' }}</button>
+          <button class="btn primary" type="button" :disabled="rechargeSaving" @click="submitRecharge">{{ rechargeSaving ? '提交中…' : '确认充值' }}</button>
         </div>
       </div>
     </div>
@@ -495,7 +495,7 @@ async function submitRecharge() {
   if (!rule || !row) return;
   const amount = Number(rechargeAmount.value);
   if (!Number.isFinite(amount) || amount <= 0) {
-    toast.err('请输入大于 0 的增加金额');
+    toast.err('请输入大于 0 的充值金额');
     return;
   }
   rechargeSaving.value = true;
@@ -506,11 +506,11 @@ async function submitRecharge() {
       chargenum: Math.round(amount * 100) / 100,
       memo: rechargeMemo.value.trim(),
     });
-    toast.ok('已增加金额');
+    toast.ok('已充值');
     rechargeTarget.value = null;
     await load();
   } catch (err) {
-    toast.err(err instanceof Error ? err.message : '增加金额失败');
+    toast.err(err instanceof Error ? err.message : '充值失败');
   } finally {
     rechargeSaving.value = false;
   }
