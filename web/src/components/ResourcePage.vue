@@ -123,6 +123,29 @@
               <b v-else>{{ item.text }}</b>
             </div>
           </template>
+          <template v-if="config.recharge">
+            <div class="section-title">充值记录</div>
+            <div class="detail-item full">
+              <p v-if="rechargeRecordsLoading" class="recharge-empty">充值记录加载中…</p>
+              <p v-else-if="!rechargeRecords.length" class="recharge-empty">暂无充值记录</p>
+              <table v-else class="sheet recharge-sheet">
+                <thead>
+                  <tr>
+                    <th>充值金额</th>
+                    <th>备注</th>
+                    <th>时间</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="item in rechargeRecords" :key="String(item.id)">
+                    <td>{{ moneyText(item.chargenum) }}</td>
+                    <td>{{ memoText(item.memo) }}</td>
+                    <td>{{ textOf(item.createTime) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </template>
         </div>
         <div class="dialog-actions">
           <button class="btn ghost" type="button" @click="viewing = null">关闭</button>
@@ -164,7 +187,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { fetchPage, fileAccessUrl, http, type Row } from '@/api/http';
+import { fetchAll, fetchPage, fileAccessUrl, http, type Row } from '@/api/http';
 import ImageUpload from '@/components/ImageUpload.vue';
 import VideoUpload from '@/components/VideoUpload.vue';
 import type { ColumnDef, FieldDef, Option, ResourceDef } from '@/modules/resources';
@@ -188,6 +211,9 @@ const rechargeTarget = ref<Row | null>(null);
 const rechargeAmount = ref('');
 const rechargeMemo = ref('');
 const rechargeSaving = ref(false);
+const rechargeRecords = ref<Row[]>([]);
+const rechargeRecordsLoading = ref(false);
+let rechargeRecordsToken = 0;
 const query = reactive<Record<string, string>>({});
 const form = reactive<Record<string, string>>({});
 const remoteOptions = ref<Record<string, Option[]>>({});
@@ -302,6 +328,16 @@ function moneyText(value: unknown) {
   const n = Number(value);
   if (!Number.isFinite(n)) return '0.00';
   return n.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function memoText(value: unknown) {
+  if (value == null || value === '') return '—';
+  if (typeof value === 'string') return value;
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
 }
 
 function show(row: Row, col: ColumnDef) {
@@ -516,8 +552,26 @@ async function submitRecharge() {
   }
 }
 
-function openView(row: Row) {
+async function openView(row: Row) {
   viewing.value = row;
+  rechargeRecords.value = [];
+  const rule = props.config.recharge;
+  if (!rule || !row.id) return;
+  const token = ++rechargeRecordsToken;
+  rechargeRecordsLoading.value = true;
+  try {
+    const list = await fetchAll(`${rule.endpoint}/list`, { cusid: row.id });
+    if (token !== rechargeRecordsToken) return;
+    rechargeRecords.value = list
+      .filter((item) => item.cusid == null || item.cusid === '' || String(item.cusid) === String(row.id))
+      .sort((a, b) => String(b.createTime || '').localeCompare(String(a.createTime || '')));
+  } catch (err) {
+    if (token !== rechargeRecordsToken) return;
+    rechargeRecords.value = [];
+    toast.err(err instanceof Error ? err.message : '充值记录加载失败');
+  } finally {
+    if (token === rechargeRecordsToken) rechargeRecordsLoading.value = false;
+  }
 }
 
 function onSelect(field: FieldDef) {
@@ -661,6 +715,10 @@ h1 { margin: 0; font-size: 22px; font-weight: 650; }
 .recharge-dialog { width: min(460px, 100%); }
 .recharge-dialog .field { display: block; margin-bottom: 12px; }
 .recharge-dialog .field span { display: block; margin-bottom: 6px; color: #6d6165; font-size: 12px; }
+.recharge-empty { margin: 0; color: #8d8084; font-size: 13px; }
+.recharge-sheet { font-size: 13px; }
+.recharge-sheet th { color: #8d8084; font-weight: 550; }
+.recharge-sheet td { padding-top: 8px; padding-bottom: 8px; }
 .limit-hint { display: block; margin-top: 6px; color: #8d8084; font-size: 12px; }
 .limit-hint.over { color: #d23b45; }
 @media (max-width: 1100px) {

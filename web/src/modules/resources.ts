@@ -111,6 +111,7 @@ const transResult = [
 ];
 
 const osType = [
+  { label: '不限', value: 0 },
   { label: 'Android', value: 1 },
   { label: 'iOS', value: 2 },
 ];
@@ -370,6 +371,7 @@ export const resources: ResourceDef[] = [
       { key: 'taskname', label: '计划名称' },
       { key: 'appname', label: '产品名称' },
       { key: 'putchannel', label: '投放渠道' },
+      { key: 'ydprice', label: '任务奖励云豆', width: '120px' },
       { key: 'weight', label: '权重', width: '80px' },
       { key: 'onlinestatus', label: '状态', width: '90px', options: online },
       { key: 'startTime', label: '开始', width: '170px' },
@@ -425,6 +427,7 @@ export const resources: ResourceDef[] = [
       { key: 'outprice', label: '任务奖励金额', type: 'number', section: '价格' },
       { key: 'weight', label: '投放权重', type: 'number' },
       { key: 'transobj', label: '用户转化目标', type: 'select', options: userTransObj },
+      { key: 'ydprice', label: '任务奖励云豆', type: 'number' },
       { key: 'attributiontype', label: '归因方式', type: 'select', options: attribution, section: '上报' },
       { key: 'actionctrl', label: '落地跳转方式', type: 'select', options: jumpType },
       { key: 'startTime', label: '投放开始', type: 'date', section: '周期' },
